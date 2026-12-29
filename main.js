@@ -98,8 +98,10 @@ function getGateOpening() {
 }
 
 function getConveyorSpeed() {
-  // Higher coil resistance = lower conveyor speed (px/s)
-  return Math.round(getGateOpening() * 140);
+  // Higher coil resistance = lower conveyor speed; rising water pressure adds up to +25% surge
+  const maxWater = Math.max(...state.terraces);
+  const pressureBoost = 1 + maxWater * 0.25;
+  return Math.round(getGateOpening() * 140 * pressureBoost);
 }
 
 function getMirrorDirection() {
