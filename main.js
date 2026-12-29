@@ -300,8 +300,10 @@ function updateSimulation(dt) {
     }
   }
 
-  // Timed switch (cycles every 6s between Conveyor B, Conveyor C, or Both)
-  state.switchTimer -= dt;
+  // Timed switch (cycles every 6s; ticks 1.5x faster during rising water surge > 75%)
+  const maxWater = Math.max(...state.terraces);
+  const switchRate = maxWater > 0.75 ? 1.5 : 1.0;
+  state.switchTimer -= dt * switchRate;
   if (state.switchTimer <= 0) {
     state.switchTimer = 6.0;
     state.switchPhase = (state.switchPhase + 1) % 3;
@@ -590,8 +592,9 @@ function drawScene() {
   ctx.fillStyle = state.collisionFlash > 0 ? '#f4a261' : '#95d5b2';
   ctx.font = '10px system-ui, sans-serif';
   const phaseLabel = state.switchPhase === 0 ? 'B ACTIVE' : state.switchPhase === 1 ? 'C ACTIVE' : 'BOTH ACTIVE';
+  const surgeTag = Math.max(...state.terraces) > 0.75 ? ' ⚡SURGE' : '';
   ctx.fillText(
-    `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  [${phaseLabel} ${state.switchTimer.toFixed(1)}s]`,
+    `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  [${phaseLabel} ${state.switchTimer.toFixed(1)}s${surgeTag}]`,
     beltX,
     beltY - 31
   );
