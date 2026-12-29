@@ -113,9 +113,13 @@ function updateTutorial() {
       `Two crossing conveyors carry <strong>paddy containers</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> containers safely.`;
   } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
     state.challengeComplete = true;
-    tutorialStep.textContent = 'Basic Sluice Challenge Complete!';
-    tutorialText.innerHTML =
-      `All <strong>${state.deliveryGoal}</strong> objects delivered safely (Hits: <strong>${state.collisions}</strong>). Click <strong>Replay</strong> to run the challenge again.`;
+    const perfect = state.collisions === 0;
+    tutorialStep.textContent = perfect
+      ? 'Multi-Conveyor Challenge Complete (Perfect!)'
+      : 'Multi-Conveyor Challenge Complete';
+    tutorialText.innerHTML = perfect
+      ? `You balanced <strong>coil resistance</strong> and delivered all <strong>${state.deliveryGoal}</strong> paddy containers safely with <strong>0 hits</strong>!`
+      : `Delivered <strong>${state.deliveryGoal}</strong> paddy containers (Hits: <strong>${state.collisions}</strong>). Click <strong>Replay</strong> to try for 0 hits!`;
   }
 }
 
