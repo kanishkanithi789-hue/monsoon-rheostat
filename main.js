@@ -38,8 +38,8 @@ const state = {
   conveyorBOffset: 0,
   conveyorCOffset: 0,
   crates: [
-    { x: 60, caught: false },
-    { x: 210, caught: false },
+    { x: 60, caught: false, falling: false, fallY: 0 },
+    { x: 210, caught: false, falling: false, fallY: 0 },
   ],
   cratesB: [
     { y: 0 },
@@ -281,14 +281,36 @@ function updateSimulation(dt) {
   if (state.collisionFlash > 0) state.collisionFlash = Math.max(0, state.collisionFlash - dt * 2.5);
 
   const beltWidth = Math.min(440, w * 0.45);
+  const narrowStart = 115;
+  const narrowEnd = 195;
   const targetStart = beltWidth - 85;
   const targetEnd = beltWidth - 20;
   const junction1X = beltWidth - 135;
   const junction2X = beltWidth - 35;
 
   for (const crate of state.crates) {
+    if (crate.falling) {
+      crate.fallY += 180 * dt;
+      if (crate.fallY > 70) {
+        crate.x = 20;
+        crate.caught = false;
+        crate.falling = false;
+        crate.fallY = 0;
+      }
+      continue;
+    }
+
     const prevX = crate.x;
     crate.x += convSpeed * dt;
+
+    // Narrow path check: going too fast (> 95 px/s) causes container to fall off
+    if (crate.x >= narrowStart && crate.x <= narrowEnd && convSpeed > 95) {
+      crate.falling = true;
+      state.collisions += 1;
+      state.collisionFlash = 1;
+      continue;
+    }
+
     if (crate.x >= targetStart && crate.x <= targetEnd && convSpeed <= 45) {
       crate.caught = true;
     }
@@ -485,9 +507,16 @@ function drawScene() {
     beltY - 31
   );
 
-  // Conveyor A base
+  // Conveyor A base (with narrow path section from x=115..195)
   ctx.fillStyle = '#3b2d20';
-  ctx.fillRect(beltX, beltY, beltW, beltH);
+  ctx.fillRect(beltX, beltY, 115, beltH);
+  ctx.fillRect(beltX + 195, beltY, beltW - 195, beltH);
+  // Narrow path bridge
+  ctx.fillStyle = '#5c4028';
+  ctx.fillRect(beltX + 115, beltY + 4, 80, beltH - 8);
+  ctx.fillStyle = '#e76f51';
+  ctx.font = '9px system-ui, sans-serif';
+  ctx.fillText('NARROW (<95 px/s)', beltX + 116, beltY + beltH + 11);
 
   // Moving slats on Conveyor A
   ctx.fillStyle = '#8c6b48';
@@ -498,8 +527,8 @@ function drawScene() {
   // Moving paddy containers on Conveyor A
   for (const crate of state.crates) {
     const cx = beltX + crate.x;
-    const cy = beltY - 20;
-    ctx.fillStyle = crate.caught ? '#52b788' : '#d4a373';
+    const cy = beltY - 20 + (crate.falling ? crate.fallY : 0);
+    ctx.fillStyle = crate.falling ? '#e76f51' : crate.caught ? '#52b788' : '#d4a373';
     ctx.fillRect(cx - 11, cy, 22, 20);
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
