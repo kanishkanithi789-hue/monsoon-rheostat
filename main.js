@@ -360,6 +360,8 @@ function updateSimulation(dt) {
     }
     if (prevX < junction2X && crate.x >= junction2X) {
       state.safePasses += 1;
+      // Delivering a water-control object drains 15% excess water from terraces
+      state.terraces = state.terraces.map((lvl) => Math.max(0.15, lvl - 0.15));
     }
     if (crate.x > beltWidth + 20) {
       crate.x = 20;
@@ -507,6 +509,14 @@ function drawScene() {
       ctx.fillStyle = 'rgba(210, 245, 255, 0.65)';
       ctx.fillRect(tx + tw - 8, ty + streakY, 4, 10);
     }
+  }
+
+  // Overflow warning banner if any terrace channel > 90%
+  const maxWater = Math.max(...state.terraces);
+  if (maxWater >= 0.9) {
+    ctx.fillStyle = 'rgba(231, 111, 81, 0.9)';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.fillText('⚠ CHANNEL OVERFLOWING! Deliver objects or close sluice!', 24, h * 0.18);
   }
 
   // Draw 3 Independent Mirror Panels (each rotates 45° via its own switch)
