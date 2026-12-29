@@ -40,8 +40,8 @@ const state = {
   conveyorBOffset: 0,
   conveyorCOffset: 0,
   crates: [
-    { x: 60, caught: false, falling: false, fallY: 0 },
-    { x: 210, caught: false, falling: false, fallY: 0 },
+    { x: 60, caught: false, falling: false, fallY: 0, path: 'main' },
+    { x: 210, caught: false, falling: false, fallY: 0, path: 'main' },
   ],
   cratesB: [
     { y: 0 },
@@ -337,6 +337,11 @@ function updateSimulation(dt) {
     const { dir } = getMirrorDirection();
     crate.x += convSpeed * dir * dt;
 
+    // Branch routing at x = 220 based on mirror angle (45°/135° -> upper path, 0°/180° -> main path)
+    if (prevX < 220 && crate.x >= 220) {
+      crate.path = state.mirrorAngle % 90 === 45 ? 'upper' : 'main';
+    }
+
     // Narrow path check: going too fast (> 95 px/s) causes container to fall off
     if (crate.x >= narrowStart && crate.x <= narrowEnd && convSpeed > 95) {
       crate.falling = true;
@@ -583,6 +588,13 @@ function drawScene() {
   ctx.font = '9px system-ui, sans-serif';
   ctx.fillText('NARROW (<95 px/s)', beltX + 116, beltY + beltH + 11);
 
+  // Upper branch path (from x=220 to beltW)
+  ctx.fillStyle = '#2d4a3e';
+  ctx.fillRect(beltX + 220, beltY - 34, beltW - 220, 10);
+  ctx.fillStyle = '#95d5b2';
+  ctx.font = '9px system-ui, sans-serif';
+  ctx.fillText('UPPER PATH (45°)', beltX + 224, beltY - 38);
+
   // Moving slats on Conveyor A
   ctx.fillStyle = '#8c6b48';
   for (let sx = beltX + state.conveyorOffset; sx < beltX + beltW - 6; sx += 24) {
@@ -592,7 +604,8 @@ function drawScene() {
   // Moving paddy containers on Conveyor A
   for (const crate of state.crates) {
     const cx = beltX + crate.x;
-    const cy = beltY - 20 + (crate.falling ? crate.fallY : 0);
+    const branchOffset = crate.path === 'upper' && crate.x >= 220 ? -34 : 0;
+    const cy = beltY - 20 + branchOffset + (crate.falling ? crate.fallY : 0);
     ctx.fillStyle = crate.falling ? '#e76f51' : crate.caught ? '#52b788' : '#d4a373';
     ctx.fillRect(cx - 11, cy, 22, 20);
     ctx.strokeStyle = '#2b1d0e';
