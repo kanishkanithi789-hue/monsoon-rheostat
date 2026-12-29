@@ -18,6 +18,8 @@ const coilActive = document.getElementById('coil-active');
 const btnOpen = document.getElementById('btn-open');
 const btnClose = document.getElementById('btn-close');
 const btnShutoff = document.getElementById('btn-shutoff');
+const btnMirror = document.getElementById('btn-mirror');
+const valMirror = document.getElementById('val-mirror');
 
 const RAIN_MODES = [
   { name: 'Light', rate: 0.008, drops: 45 },
@@ -56,6 +58,7 @@ const state = {
   collisionFlash: 0,
   switchTimer: 6.0,
   switchPhase: 0, // 0: B active, 1: C active, 2: Both active
+  mirrorAngle: 0,
   tutorialStage: 1,
 };
 
@@ -179,6 +182,10 @@ track.addEventListener('wheel', (e) => {
 btnOpen.addEventListener('click', () => setResistance(state.resistance - 10));
 btnClose.addEventListener('click', () => setResistance(state.resistance + 10));
 btnShutoff.addEventListener('click', () => setResistance(100));
+btnMirror.addEventListener('click', () => {
+  state.mirrorAngle = (state.mirrorAngle + 45) % 360;
+  valMirror.textContent = `${state.mirrorAngle}°`;
+});
 btnRain.addEventListener('click', () => {
   state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
   updateHUD();
@@ -212,6 +219,9 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'm') {
     state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
     updateHUD();
+  } else if (k === 't') {
+    state.mirrorAngle = (state.mirrorAngle + 45) % 360;
+    valMirror.textContent = `${state.mirrorAngle}°`;
   } else if (k === 'r') {
     state.terraces = [0.45, 0.42, 0.38, 0.35];
     setResistance(50);
@@ -460,6 +470,34 @@ function drawScene() {
       ctx.fillStyle = 'rgba(116, 204, 224, 0.6)';
       ctx.fillRect(tx + tw - 10, ty - 4, 8, h * 0.14 + 10);
     }
+  }
+
+  // Draw 3 Mirror Panels that rotate 45° when toggled
+  const mirrorPositions = [
+    { x: w * 0.42, y: h * 0.16 },
+    { x: w * 0.58, y: h * 0.16 },
+    { x: w * 0.74, y: h * 0.16 },
+  ];
+  const rad = (state.mirrorAngle * Math.PI) / 180;
+  for (const mp of mirrorPositions) {
+    ctx.save();
+    ctx.translate(mp.x, mp.y);
+    // Support post
+    ctx.strokeStyle = '#6c757d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 22);
+    ctx.stroke();
+
+    // Rotating mirror panel
+    ctx.rotate(rad);
+    ctx.fillStyle = '#a8dadc';
+    ctx.fillRect(-20, -4, 40, 8);
+    ctx.strokeStyle = '#d4a373';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-20, -4, 40, 8);
+    ctx.restore();
   }
 
   // Monsoon rain
