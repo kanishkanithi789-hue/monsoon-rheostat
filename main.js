@@ -4,8 +4,12 @@ const ctx = canvas.getContext('2d');
 const valResistance = document.getElementById('val-resistance');
 const valGate = document.getElementById('val-gate');
 const valFlow = document.getElementById('val-flow');
+const valConveyor = document.getElementById('val-conveyor');
 const gateStatus = document.getElementById('gate-status');
 const btnRain = document.getElementById('btn-rain');
+const tutorialStep = document.getElementById('tutorial-step');
+const tutorialText = document.getElementById('tutorial-text');
+const btnTutorialReset = document.getElementById('btn-tutorial-reset');
 
 const track = document.getElementById('rheostat-track');
 const wiper = document.getElementById('rheostat-wiper');
@@ -30,6 +34,13 @@ const state = {
   dragging: false,
   raindrops: [],
   ripples: [],
+  conveyorOffset: 0,
+  crates: [
+    { x: 60, caught: false },
+    { x: 180, caught: false },
+    { x: 300, caught: false },
+  ],
+  tutorialStage: 1,
 };
 
 function resize() {
@@ -63,13 +74,34 @@ function getGateOpening() {
   return (100 - state.resistance) / 100; // 0..1
 }
 
+function getConveyorSpeed() {
+  // Higher coil resistance = lower conveyor speed (px/s)
+  return Math.round(getGateOpening() * 140);
+}
+
+function updateTutorial() {
+  if (state.tutorialStage === 1 && state.resistance >= 65) {
+    state.tutorialStage = 2;
+    tutorialStep.textContent = 'Lesson 2 of 3';
+    tutorialText.innerHTML =
+      'Nice! Notice how <strong>conveyor speed</strong> dropped. Keep it slow (70–90 Ω) so the moving rice crates land in the <strong>Target Zone</strong>.';
+  } else if (state.tutorialStage === 2 && state.crates.some((c) => c.caught)) {
+    state.tutorialStage = 3;
+    tutorialStep.textContent = 'Lesson 3 of 3 — Complete';
+    tutorialText.innerHTML =
+      'Well done! You controlled the moving objects by increasing <strong>coil resistance</strong> to decrease <strong>conveyor speed</strong>.';
+  }
+}
+
 function updateHUD() {
   const gate = getGateOpening();
   const flow = gate * 25.0; // max 25 L/s
+  const speed = getConveyorSpeed();
 
   valResistance.textContent = `${Math.round(state.resistance)} Ω`;
   valGate.textContent = `${Math.round(gate * 100)}%`;
   valFlow.textContent = `${flow.toFixed(1)} L/s`;
+  valConveyor.textContent = `${speed} px/s`;
 
   const pct = state.resistance;
   wiper.style.left = `calc(${pct}% * 0.92 + 4%)`;
@@ -120,6 +152,18 @@ btnShutoff.addEventListener('click', () => setResistance(100));
 btnRain.addEventListener('click', () => {
   state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
   updateHUD();
+});
+
+btnTutorialReset.addEventListener('click', () => {
+  state.tutorialStage = 1;
+  state.crates.forEach((c, idx) => {
+    c.x = 60 + idx * 120;
+    c.caught = false;
+  });
+  setResistance(35);
+  tutorialStep.textContent = 'Lesson 1 of 3';
+  tutorialText.innerHTML =
+    'Increase <strong>coil resistance</strong> (drag wiper right or press <kbd>S</kbd> / <kbd>↓</kbd>) to slow down the conveyor.';
 });
 
 // Keyboard controls
@@ -188,6 +232,27 @@ function updateSimulation(dt) {
       d.x = Math.random() * (w + 150);
     }
   }
+
+  // Conveyor & moving objects (rice crates)
+  const convSpeed = getConveyorSpeed();
+  state.conveyorOffset = (state.conveyorOffset + convSpeed * dt) % 24;
+  const beltWidth = Math.min(440, w * 0.45);
+  const targetStart = beltWidth - 85;
+  const targetEnd = beltWidth - 20;
+
+  for (const crate of state.crates) {
+    crate.x += convSpeed * dt;
+    // Crate is "caught" if it passes through target zone slowly
+    if (crate.x >= targetStart && crate.x <= targetEnd && convSpeed <= 45) {
+      crate.caught = true;
+    }
+    if (crate.x > beltWidth + 20) {
+      crate.x = 20;
+      crate.caught = false;
+    }
+  }
+
+  updateTutorial();
 }
 
 function drawScene() {
@@ -301,6 +366,43 @@ function drawScene() {
     ctx.lineTo(d.x - d.len * 0.18, d.y + d.len);
   }
   ctx.stroke();
+
+  // Bamboo Conveyor Belt & Moving Objects (Bottom-Left)
+  const beltX = 24;
+  const beltY = h - 54;
+  const beltW = Math.min(440, w * 0.45);
+  const beltH = 16;
+
+  // Target zone
+  ctx.fillStyle = 'rgba(82, 183, 136, 0.25)';
+  ctx.strokeStyle = '#52b788';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(beltX + beltW - 85, beltY - 26, 65, 26);
+  ctx.strokeRect(beltX + beltW - 85, beltY - 26, 65, 26);
+  ctx.fillStyle = '#95d5b2';
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.fillText('TARGET ZONE', beltX + beltW - 82, beltY - 31);
+
+  // Belt base
+  ctx.fillStyle = '#3b2d20';
+  ctx.fillRect(beltX, beltY, beltW, beltH);
+
+  // Moving slats
+  ctx.fillStyle = '#8c6b48';
+  for (let sx = beltX + state.conveyorOffset; sx < beltX + beltW - 6; sx += 24) {
+    ctx.fillRect(sx, beltY + 3, 10, beltH - 6);
+  }
+
+  // Moving rice crates
+  for (const crate of state.crates) {
+    const cx = beltX + crate.x;
+    const cy = beltY - 20;
+    ctx.fillStyle = crate.caught ? '#52b788' : '#d4a373';
+    ctx.fillRect(cx - 10, cy, 20, 20);
+    ctx.strokeStyle = '#2b1d0e';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - 10, cy, 20, 20);
+  }
 }
 
 let last = performance.now();

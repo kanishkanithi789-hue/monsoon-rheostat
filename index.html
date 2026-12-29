@@ -27,6 +27,10 @@
           <span class="value" id="val-flow">12.5 L/s</span>
         </div>
         <div class="stat">
+          <span class="label">Conveyor Speed</span>
+          <span class="value" id="val-conveyor">50 px/s</span>
+        </div>
+        <div class="stat">
           <span class="label">Monsoon</span>
           <button id="btn-rain" class="pill-btn" title="Toggle Rain (M)">Moderate</button>
         </div>
@@ -35,6 +39,16 @@
 
     <main class="stage">
       <canvas id="scene"></canvas>
+
+      <div class="tutorial-card" id="tutorial-card">
+        <div class="tutorial-header">
+          <span class="tutorial-step" id="tutorial-step">Lesson 1 of 3</span>
+          <button id="btn-tutorial-reset" class="pill-btn" title="Restart Lesson">Replay</button>
+        </div>
+        <p id="tutorial-text">
+          Increase <strong>coil resistance</strong> (drag wiper right or press <kbd>S</kbd> / <kbd>↓</kbd>) to slow down the conveyor.
+        </p>
+      </div>
 
       <aside class="hud-panel">
         <section class="rheostat-box">
