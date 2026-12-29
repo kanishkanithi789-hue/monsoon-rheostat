@@ -62,7 +62,7 @@ const state = {
   challengeComplete: false,
   overflowed: false,
   collisionFlash: 0,
-  switchTimer: 6.0,
+  switchTimer: 4.0,
   switchPhase: 0, // 0: B active, 1: C active, 2: Both active
   mirrors: [0, 0, 0], // Independent 45° mirror panels
   tutorialStage: 1,
@@ -103,7 +103,7 @@ function getConveyorSpeed() {
   // Higher coil resistance = lower conveyor speed; rising water pressure adds up to +25% surge
   const maxWater = Math.max(...state.terraces);
   const pressureBoost = 1 + maxWater * 0.25;
-  return Math.round(getGateOpening() * 140 * pressureBoost);
+  return Math.round(getGateOpening() * 175 * pressureBoost);
 }
 
 function getMirrorDirection() {
@@ -311,16 +311,16 @@ function updateSimulation(dt) {
   const switchRate = maxWater > 0.75 ? 1.5 : 1.0;
   state.switchTimer -= dt * switchRate;
   if (state.switchTimer <= 0) {
-    state.switchTimer = 6.0;
+    state.switchTimer = 4.0;
     state.switchPhase = (state.switchPhase + 1) % 3;
   }
   const bActive = state.switchPhase === 0 || state.switchPhase === 2;
   const cActive = state.switchPhase === 1 || state.switchPhase === 2;
 
-  // Conveyor A (horizontal, rheostat-controlled), Conveyor B (62 px/s), Conveyor C (92 px/s)
+  // Conveyor A (horizontal, rheostat-controlled), Conveyor B (85 px/s), Conveyor C (120 px/s)
   const convSpeed = getConveyorSpeed();
-  const convBSpeed = bActive ? 62 : 0;
-  const convCSpeed = cActive ? 92 : 0;
+  const convBSpeed = bActive ? 85 : 0;
+  const convCSpeed = cActive ? 120 : 0;
   state.conveyorOffset = (state.conveyorOffset + convSpeed * dt) % 24;
   state.conveyorBOffset = (state.conveyorBOffset + convBSpeed * dt) % 24;
   state.conveyorCOffset = (state.conveyorCOffset + convCSpeed * dt) % 24;
