@@ -18,8 +18,12 @@ const coilActive = document.getElementById('coil-active');
 const btnOpen = document.getElementById('btn-open');
 const btnClose = document.getElementById('btn-close');
 const btnShutoff = document.getElementById('btn-shutoff');
-const btnMirror = document.getElementById('btn-mirror');
-const valMirror = document.getElementById('val-mirror');
+const btnM1 = document.getElementById('btn-m1');
+const btnM2 = document.getElementById('btn-m2');
+const btnM3 = document.getElementById('btn-m3');
+const valM1 = document.getElementById('val-m1');
+const valM2 = document.getElementById('val-m2');
+const valM3 = document.getElementById('val-m3');
 
 const RAIN_MODES = [
   { name: 'Light', rate: 0.008, drops: 45 },
@@ -58,7 +62,7 @@ const state = {
   collisionFlash: 0,
   switchTimer: 6.0,
   switchPhase: 0, // 0: B active, 1: C active, 2: Both active
-  mirrorAngle: 0,
+  mirrors: [0, 0, 0], // Independent 45° mirror panels
   tutorialStage: 1,
 };
 
@@ -99,10 +103,17 @@ function getConveyorSpeed() {
 }
 
 function getMirrorDirection() {
-  const a = state.mirrorAngle % 180;
+  const a = state.mirrors[1] % 180;
   if (a === 0) return { dir: 1, label: 'Forward (→)' };
   if (a === 90) return { dir: -1, label: 'Reverse (←)' };
   return { dir: 0.5, label: 'Deflected (45°)' };
+}
+
+function toggleMirror(index) {
+  state.mirrors[index] = (state.mirrors[index] + 45) % 360;
+  valM1.textContent = `${state.mirrors[0]}°`;
+  valM2.textContent = `${state.mirrors[1]}°`;
+  valM3.textContent = `${state.mirrors[2]}°`;
 }
 
 function updateTutorial() {
@@ -189,16 +200,9 @@ track.addEventListener('wheel', (e) => {
 btnOpen.addEventListener('click', () => setResistance(state.resistance - 10));
 btnClose.addEventListener('click', () => setResistance(state.resistance + 10));
 btnShutoff.addEventListener('click', () => setResistance(100));
-btnMirror.addEventListener('click', () => {
-  state.mirrorAngle = (state.mirrorAngle + 45) % 360;
-  const { label } = getMirrorDirection();
-  valMirror.textContent = `${state.mirrorAngle}° (${label})`;
-  if (state.tutorialStage < 4) {
-    tutorialStep.textContent = 'Mirror Lesson';
-    tutorialText.innerHTML =
-      `Mirrors rotated to <strong>${state.mirrorAngle}°</strong> → Moving objects now go <strong>${label}</strong>! Press <kbd>T</kbd> again to see how 45° steps change direction.`;
-  }
-});
+btnM1.addEventListener('click', () => toggleMirror(0));
+btnM2.addEventListener('click', () => toggleMirror(1));
+btnM3.addEventListener('click', () => toggleMirror(2));
 btnRain.addEventListener('click', () => {
   state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
   updateHUD();
@@ -233,14 +237,11 @@ window.addEventListener('keydown', (e) => {
     state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
     updateHUD();
   } else if (k === 't') {
-    state.mirrorAngle = (state.mirrorAngle + 45) % 360;
-    const { label } = getMirrorDirection();
-    valMirror.textContent = `${state.mirrorAngle}° (${label})`;
-    if (state.tutorialStage < 4) {
-      tutorialStep.textContent = 'Mirror Lesson';
-      tutorialText.innerHTML =
-        `Mirrors rotated to <strong>${state.mirrorAngle}°</strong> → Moving objects now go <strong>${label}</strong>! Press <kbd>T</kbd> again to see how 45° steps change direction.`;
-    }
+    toggleMirror(0);
+  } else if (k === 'y') {
+    toggleMirror(1);
+  } else if (k === 'u') {
+    toggleMirror(2);
   } else if (k === 'r') {
     state.terraces = [0.45, 0.42, 0.38, 0.35];
     setResistance(50);
@@ -337,9 +338,9 @@ function updateSimulation(dt) {
     const { dir } = getMirrorDirection();
     crate.x += convSpeed * dir * dt;
 
-    // Branch routing at x = 220 based on mirror angle (45°/135° -> upper path, 0°/180° -> main path)
+    // Branch routing at x = 220 based on Mirror 1 angle (45°/135° -> upper path, 0°/180° -> main path)
     if (prevX < 220 && crate.x >= 220) {
-      crate.path = state.mirrorAngle % 90 === 45 ? 'upper' : 'main';
+      crate.path = state.mirrors[0] % 90 === 45 ? 'upper' : 'main';
     }
 
     // Narrow path check: going too fast (> 95 px/s) causes container to fall off
@@ -500,14 +501,14 @@ function drawScene() {
     }
   }
 
-  // Draw 3 Mirror Panels that rotate 45° when toggled
+  // Draw 3 Independent Mirror Panels (each rotates 45° via its own switch)
   const mirrorPositions = [
-    { x: w * 0.42, y: h * 0.16 },
-    { x: w * 0.58, y: h * 0.16 },
-    { x: w * 0.74, y: h * 0.16 },
+    { x: w * 0.42, y: h * 0.16, angle: state.mirrors[0] },
+    { x: w * 0.58, y: h * 0.16, angle: state.mirrors[1] },
+    { x: w * 0.74, y: h * 0.16, angle: state.mirrors[2] },
   ];
-  const rad = (state.mirrorAngle * Math.PI) / 180;
   for (const mp of mirrorPositions) {
+    const rad = (mp.angle * Math.PI) / 180;
     ctx.save();
     ctx.translate(mp.x, mp.y);
     // Support post
