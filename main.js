@@ -1,0 +1,318 @@
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+
+const valResistance = document.getElementById('val-resistance');
+const valGate = document.getElementById('val-gate');
+const valFlow = document.getElementById('val-flow');
+const gateStatus = document.getElementById('gate-status');
+const btnRain = document.getElementById('btn-rain');
+
+const track = document.getElementById('rheostat-track');
+const wiper = document.getElementById('rheostat-wiper');
+const coilActive = document.getElementById('coil-active');
+
+const btnOpen = document.getElementById('btn-open');
+const btnClose = document.getElementById('btn-close');
+const btnShutoff = document.getElementById('btn-shutoff');
+
+const RAIN_MODES = [
+  { name: 'Light', rate: 0.008, drops: 45 },
+  { name: 'Moderate', rate: 0.018, drops: 110 },
+  { name: 'Monsoon Storm', rate: 0.035, drops: 220 },
+];
+
+const state = {
+  resistance: 50, // 0 Ω (fully open) to 100 Ω (fully closed)
+  rainIndex: 1,
+  terraces: [0.45, 0.42, 0.38, 0.35], // normalized water level 0..1
+  time: 0,
+  keys: new Set(),
+  dragging: false,
+  raindrops: [],
+  ripples: [],
+};
+
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+  initRain();
+}
+
+function initRain() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  state.raindrops = [];
+  for (let i = 0; i < 240; i++) {
+    state.raindrops.push({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      len: 10 + Math.random() * 14,
+      speed: 380 + Math.random() * 220,
+    });
+  }
+}
+
+function setResistance(val) {
+  state.resistance = Math.max(0, Math.min(100, val));
+  updateHUD();
+}
+
+function getGateOpening() {
+  return (100 - state.resistance) / 100; // 0..1
+}
+
+function updateHUD() {
+  const gate = getGateOpening();
+  const flow = gate * 25.0; // max 25 L/s
+
+  valResistance.textContent = `${Math.round(state.resistance)} Ω`;
+  valGate.textContent = `${Math.round(gate * 100)}%`;
+  valFlow.textContent = `${flow.toFixed(1)} L/s`;
+
+  const pct = state.resistance;
+  wiper.style.left = `calc(${pct}% * 0.92 + 4%)`;
+  coilActive.style.width = `calc(${pct}% * 0.92)`;
+
+  if (gate <= 0.02) {
+    gateStatus.textContent = 'CLOSED';
+    gateStatus.classList.add('closed');
+  } else {
+    gateStatus.textContent = 'FLOWING';
+    gateStatus.classList.remove('closed');
+  }
+
+  btnRain.textContent = RAIN_MODES[state.rainIndex].name;
+}
+
+// Mouse drag on rheostat
+function updateFromPointer(clientX) {
+  const rect = track.getBoundingClientRect();
+  const rel = (clientX - rect.left - 10) / (rect.width - 20);
+  setResistance(rel * 100);
+}
+
+track.addEventListener('pointerdown', (e) => {
+  state.dragging = true;
+  track.setPointerCapture(e.pointerId);
+  track.focus();
+  updateFromPointer(e.clientX);
+});
+
+track.addEventListener('pointermove', (e) => {
+  if (state.dragging) updateFromPointer(e.clientX);
+});
+
+track.addEventListener('pointerup', () => {
+  state.dragging = false;
+});
+
+track.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  setResistance(state.resistance + (e.deltaY > 0 ? 4 : -4));
+}, { passive: false });
+
+// Buttons
+btnOpen.addEventListener('click', () => setResistance(state.resistance - 10));
+btnClose.addEventListener('click', () => setResistance(state.resistance + 10));
+btnShutoff.addEventListener('click', () => setResistance(100));
+btnRain.addEventListener('click', () => {
+  state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
+  updateHUD();
+});
+
+// Keyboard controls
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+    e.preventDefault();
+  }
+  state.keys.add(k);
+
+  if (k === ' ') {
+    setResistance(state.resistance >= 98 ? 50 : 100);
+  } else if (k === 'm') {
+    state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
+    updateHUD();
+  } else if (k === 'r') {
+    state.terraces = [0.45, 0.42, 0.38, 0.35];
+    setResistance(50);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  state.keys.delete(e.key.toLowerCase());
+});
+
+function updateSimulation(dt) {
+  state.time += dt;
+
+  // Continuous keyboard adjustment
+  const step = 48 * dt;
+  if (state.keys.has('w') || state.keys.has('arrowup') || state.keys.has('d') || state.keys.has('arrowright')) {
+    setResistance(state.resistance - step);
+  }
+  if (state.keys.has('s') || state.keys.has('arrowdown') || state.keys.has('a') || state.keys.has('arrowleft')) {
+    setResistance(state.resistance + step);
+  }
+
+  // Water simulation across 4 hillside terraces
+  const gate = getGateOpening();
+  const rain = RAIN_MODES[state.rainIndex].rate;
+  let incoming = gate * 0.22;
+
+  for (let i = 0; i < state.terraces.length; i++) {
+    let level = state.terraces[i];
+    level += (incoming + rain - 0.04) * dt; // inflow + rain - soil absorption/evap
+
+    let overflow = 0;
+    if (level > 0.75) {
+      overflow = (level - 0.75) * 1.4;
+      level -= overflow * dt * 2.5;
+    }
+    state.terraces[i] = Math.max(0.05, Math.min(1.0, level));
+    incoming = overflow * 0.35 + gate * 0.06;
+  }
+
+  // Raindrop positions
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const activeDrops = RAIN_MODES[state.rainIndex].drops;
+  for (let i = 0; i < activeDrops; i++) {
+    const d = state.raindrops[i];
+    d.x -= d.speed * 0.18 * dt;
+    d.y += d.speed * dt;
+    if (d.y > h) {
+      d.y = -20;
+      d.x = Math.random() * (w + 150);
+    }
+  }
+}
+
+function drawScene() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  // Monsoon sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#16282e');
+  sky.addColorStop(0.55, '#223d42');
+  sky.addColorStop(1, '#101d20');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Distant misty hills
+  ctx.fillStyle = '#1b3136';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.45);
+  ctx.quadraticCurveTo(w * 0.25, h * 0.22, w * 0.55, h * 0.38);
+  ctx.quadraticCurveTo(w * 0.8, h * 0.5, w, h * 0.3);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Upper reservoir & hillside slope
+  const slopeTopY = h * 0.24;
+  const terraceCount = state.terraces.length;
+  const gate = getGateOpening();
+
+  // Draw upper reservoir water behind sluice
+  ctx.fillStyle = '#2a6f7d';
+  ctx.fillRect(0, slopeTopY, w * 0.18, h * 0.14);
+
+  // Sluice Gate structure (stone pillars + wooden/iron gate)
+  const sluiceX = w * 0.17;
+  const sluiceY = slopeTopY - 18;
+  const gateMaxLift = 48;
+  const gateLift = gate * gateMaxLift;
+
+  // Stone housing
+  ctx.fillStyle = '#4a5559';
+  ctx.fillRect(sluiceX - 10, sluiceY - 20, 26, 95);
+  ctx.fillStyle = '#364044';
+  ctx.fillRect(sluiceX - 6, sluiceY - 24, 18, 10);
+
+  // Movable sluice gate
+  ctx.fillStyle = '#8d5b3c';
+  ctx.fillRect(sluiceX - 4, sluiceY + 12 - gateLift, 14, 52);
+
+  // Water jet from sluice
+  if (gate > 0.02) {
+    ctx.fillStyle = 'rgba(92, 184, 204, 0.75)';
+    const jetH = 6 + gate * 22;
+    ctx.beginPath();
+    ctx.moveTo(sluiceX + 10, sluiceY + 62 - jetH);
+    ctx.lineTo(sluiceX + 55, sluiceY + 70);
+    ctx.lineTo(sluiceX + 55, sluiceY + 75);
+    ctx.lineTo(sluiceX + 10, sluiceY + 65);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Draw 4 stepped paddy terraces
+  for (let i = 0; i < terraceCount; i++) {
+    const tx = w * (0.19 + i * 0.19);
+    const ty = slopeTopY + 55 + i * (h * 0.14);
+    const tw = w * 0.22;
+    const th = h * 0.14;
+    const waterLevel = state.terraces[i];
+
+    // Earth & stone retaining wall
+    ctx.fillStyle = '#2d3a33';
+    ctx.fillRect(tx, ty, tw, h - ty);
+
+    ctx.fillStyle = '#525e57';
+    ctx.fillRect(tx + tw - 12, ty, 12, th + 14);
+
+    // Water in paddy
+    const waterH = 8 + waterLevel * 28;
+    ctx.fillStyle = waterLevel > 0.8 ? 'rgba(72, 169, 197, 0.85)' : 'rgba(64, 145, 166, 0.75)';
+    ctx.fillRect(tx, ty - waterH + 14, tw - 12, waterH);
+
+    // Swaying rice stalks
+    ctx.strokeStyle = waterLevel < 0.15 ? '#a39e54' : '#52b788';
+    ctx.lineWidth = 2;
+    for (let sx = tx + 14; sx < tx + tw - 22; sx += 14) {
+      const sway = Math.sin(state.time * 2.5 + sx * 0.05) * 4;
+      ctx.beginPath();
+      ctx.moveTo(sx, ty + 10);
+      ctx.quadraticCurveTo(sx + sway * 0.5, ty - 12, sx + sway, ty - 26);
+      ctx.stroke();
+    }
+
+    // Spillway waterfall to next terrace
+    if (waterLevel > 0.65 || gate > 0.2) {
+      ctx.fillStyle = 'rgba(116, 204, 224, 0.6)';
+      ctx.fillRect(tx + tw - 10, ty - 4, 8, h * 0.14 + 10);
+    }
+  }
+
+  // Monsoon rain
+  const activeDrops = RAIN_MODES[state.rainIndex].drops;
+  ctx.strokeStyle = 'rgba(180, 225, 235, 0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 0; i < activeDrops; i++) {
+    const d = state.raindrops[i];
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x - d.len * 0.18, d.y + d.len);
+  }
+  ctx.stroke();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  updateSimulation(dt);
+  drawScene();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resize);
+resize();
+updateHUD();
+requestAnimationFrame(loop);

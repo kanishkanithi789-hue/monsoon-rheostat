@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monsoon Rheostat — Hillside Paddy Sluice</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Monsoon Rheostat</h1>
+        <span class="subtitle">Hillside Paddy Sluice Simulator</span>
+      </div>
+      <div class="telemetry">
+        <div class="stat">
+          <span class="label">Resistance</span>
+          <span class="value" id="val-resistance">50 Ω</span>
+        </div>
+        <div class="stat">
+          <span class="label">Sluice Gate</span>
+          <span class="value" id="val-gate">50%</span>
+        </div>
+        <div class="stat">
+          <span class="label">Flow Rate</span>
+          <span class="value" id="val-flow">12.5 L/s</span>
+        </div>
+        <div class="stat">
+          <span class="label">Monsoon</span>
+          <button id="btn-rain" class="pill-btn" title="Toggle Rain (M)">Moderate</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="scene"></canvas>
+
+      <aside class="hud-panel">
+        <section class="rheostat-box">
+          <div class="box-header">
+            <h2>Rheostat Control</h2>
+            <span class="badge" id="gate-status">FLOWING</span>
+          </div>
+
+          <!-- Interactive Brass & Coil Rheostat Widget -->
+          <div class="rheostat-track" id="rheostat-track" tabindex="0" aria-label="Rheostat slider">
+            <div class="coil-bg"></div>
+            <div class="coil-active" id="coil-active"></div>
+            <div class="wiper" id="rheostat-wiper">
+              <div class="wiper-knob"></div>
+            </div>
+          </div>
+
+          <div class="rheostat-scale">
+            <span>0 Ω (Open)</span>
+            <span>50 Ω</span>
+            <span>100 Ω (Closed)</span>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-open" class="ctrl-btn">+ Open (W/↑)</button>
+            <button id="btn-close" class="ctrl-btn">− Close (S/↓)</button>
+            <button id="btn-shutoff" class="ctrl-btn danger">Shutoff (Space)</button>
+          </div>
+        </section>
+
+        <section class="controls-help">
+          <h3>Controls</h3>
+          <ul>
+            <li><strong>Mouse:</strong> Drag rheostat wiper, scroll wheel, or click buttons</li>
+            <li><strong>Keyboard:</strong> <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>D</kbd>/<kbd>→</kbd> open gate · <kbd>S</kbd>/<kbd>↓</kbd>/<kbd>A</kbd>/<kbd>←</kbd> close gate</li>
+            <li><strong>Shortcuts:</strong> <kbd>Space</kbd> shutoff · <kbd>M</kbd> rain · <kbd>R</kbd> reset</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
