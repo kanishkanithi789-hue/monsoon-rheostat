@@ -59,6 +59,7 @@ const state = {
   collisions: 0,
   safePasses: 0,
   deliveryGoal: 8,
+  puzzleTimer: 60.0,
   challengeComplete: false,
   overflowed: false,
   collisionFlash: 0,
@@ -136,6 +137,11 @@ function updateTutorial() {
     tutorialStep.textContent = `Challenge — Deliver ${state.deliveryGoal} Paddy Containers`;
     tutorialText.innerHTML =
       `Two crossing conveyors carry <strong>paddy containers</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> containers safely.`;
+  } else if (!state.challengeComplete && state.puzzleTimer <= 0) {
+    state.challengeComplete = true;
+    tutorialStep.textContent = "Time's Up!";
+    tutorialText.innerHTML =
+      `Delivered <strong>${state.safePasses}/${state.deliveryGoal}</strong> before time ran out. Click <strong>Replay</strong> to try again!`;
   } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
     state.challengeComplete = true;
     const perfect = state.collisions === 0 && !state.overflowed;
@@ -216,6 +222,7 @@ btnTutorialReset.addEventListener('click', () => {
   state.tutorialStage = 1;
   state.safePasses = 0;
   state.collisions = 0;
+  state.puzzleTimer = 60.0;
   state.challengeComplete = false;
   state.overflowed = false;
   state.mirrors = [0, 0, 0];
@@ -263,6 +270,9 @@ window.addEventListener('keyup', (e) => {
 
 function updateSimulation(dt) {
   state.time += dt;
+  if (!state.challengeComplete && state.puzzleTimer > 0) {
+    state.puzzleTimer = Math.max(0, state.puzzleTimer - dt);
+  }
 
   // Continuous keyboard adjustment
   const step = 48 * dt;
@@ -600,7 +610,7 @@ function drawScene() {
   const phaseLabel = state.switchPhase === 0 ? 'B ACTIVE' : state.switchPhase === 1 ? 'C ACTIVE' : 'BOTH ACTIVE';
   const surgeTag = Math.max(...state.terraces) > 0.75 ? ' ⚡SURGE' : '';
   ctx.fillText(
-    `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  [${phaseLabel} ${state.switchTimer.toFixed(1)}s${surgeTag}]`,
+    `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  Time: ${state.puzzleTimer.toFixed(1)}s  [${phaseLabel} ${state.switchTimer.toFixed(1)}s${surgeTag}]`,
     beltX,
     beltY - 31
   );
