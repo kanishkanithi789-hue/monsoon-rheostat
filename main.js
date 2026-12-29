@@ -35,11 +35,18 @@ const state = {
   raindrops: [],
   ripples: [],
   conveyorOffset: 0,
+  conveyorBOffset: 0,
   crates: [
     { x: 60, caught: false },
-    { x: 180, caught: false },
-    { x: 300, caught: false },
+    { x: 210, caught: false },
   ],
+  cratesB: [
+    { y: 0 },
+    { y: 90 },
+  ],
+  collisions: 0,
+  safePasses: 0,
+  collisionFlash: 0,
   tutorialStage: 1,
 };
 
@@ -92,9 +99,9 @@ function updateTutorial() {
       'Great catch! Now <strong>decrease coil resistance</strong> (≤ 30 Ω, drag left or press <kbd>W</kbd> / <kbd>↑</kbd>) to <strong>increase conveyor speed</strong> for efficient transport.';
   } else if (state.tutorialStage === 3 && state.resistance <= 30 && getConveyorSpeed() >= 95) {
     state.tutorialStage = 4;
-    tutorialStep.textContent = 'Lesson 4 of 4 — Complete';
+    tutorialStep.textContent = 'Challenge — Avoid Collisions';
     tutorialText.innerHTML =
-      'Excellent! You mastered both slowing down for precision and speeding up by decreasing <strong>coil resistance</strong> for efficient transport.';
+      'Two conveyors now cross at the <strong>Junction</strong>! Adjust <strong>coil resistance</strong> to speed up or slow down Conveyor A and prevent collisions.';
   }
 }
 
@@ -238,22 +245,50 @@ function updateSimulation(dt) {
     }
   }
 
-  // Conveyor & moving objects (rice crates)
+  // Conveyor A (horizontal, rheostat-controlled) & Conveyor B (vertical, steady)
   const convSpeed = getConveyorSpeed();
+  const convBSpeed = 62;
   state.conveyorOffset = (state.conveyorOffset + convSpeed * dt) % 24;
+  state.conveyorBOffset = (state.conveyorBOffset + convBSpeed * dt) % 24;
+  if (state.collisionFlash > 0) state.collisionFlash = Math.max(0, state.collisionFlash - dt * 2.5);
+
   const beltWidth = Math.min(440, w * 0.45);
   const targetStart = beltWidth - 85;
   const targetEnd = beltWidth - 20;
+  const junctionX = beltWidth - 35;
 
   for (const crate of state.crates) {
+    const prevX = crate.x;
     crate.x += convSpeed * dt;
-    // Crate is "caught" if it passes through target zone slowly
     if (crate.x >= targetStart && crate.x <= targetEnd && convSpeed <= 45) {
       crate.caught = true;
+    }
+    if (prevX < junctionX && crate.x >= junctionX) {
+      state.safePasses += 1;
     }
     if (crate.x > beltWidth + 20) {
       crate.x = 20;
       crate.caught = false;
+    }
+  }
+
+  for (const crateB of state.cratesB) {
+    crateB.y += convBSpeed * dt;
+    if (crateB.y > 160) {
+      crateB.y = -20;
+    }
+  }
+
+  // Check collisions at the Junction (beltY - 20 corresponds to crateB.y around 80)
+  for (const crate of state.crates) {
+    for (const crateB of state.cratesB) {
+      if (Math.abs(crate.x - junctionX) < 18 && Math.abs(crateB.y - 80) < 18) {
+        state.collisions += 1;
+        state.collisionFlash = 1;
+        crate.x = 20;
+        crate.caught = false;
+        crateB.y = -20;
+      }
     }
   }
 
@@ -372,33 +407,47 @@ function drawScene() {
   }
   ctx.stroke();
 
-  // Bamboo Conveyor Belt & Moving Objects (Bottom-Left)
+  // Bamboo Conveyor A (Horizontal, Rheostat-Controlled) & Conveyor B (Vertical, Cross-Feed)
   const beltX = 24;
   const beltY = h - 54;
   const beltW = Math.min(440, w * 0.45);
   const beltH = 16;
+  const junctionX = beltX + beltW - 35;
 
-  // Target zone
-  ctx.fillStyle = 'rgba(82, 183, 136, 0.25)';
-  ctx.strokeStyle = '#52b788';
+  // Conveyor B (vertical cross-feed)
+  const beltBX = junctionX - 8;
+  const beltBY = beltY - 100;
+  const beltBH = 160;
+  ctx.fillStyle = '#34271c';
+  ctx.fillRect(beltBX, beltBY, 16, beltBH);
+  ctx.fillStyle = '#7a5c3e';
+  for (let sy = beltBY + state.conveyorBOffset; sy < beltBY + beltBH - 6; sy += 24) {
+    ctx.fillRect(beltBX + 3, sy, 10, 10);
+  }
+
+  // Target & Junction zone
+  ctx.fillStyle = state.collisionFlash > 0
+    ? `rgba(231, 111, 81, ${0.35 + state.collisionFlash * 0.45})`
+    : 'rgba(82, 183, 136, 0.25)';
+  ctx.strokeStyle = state.collisionFlash > 0 ? '#e76f51' : '#52b788';
   ctx.lineWidth = 1.5;
   ctx.fillRect(beltX + beltW - 85, beltY - 26, 65, 26);
   ctx.strokeRect(beltX + beltW - 85, beltY - 26, 65, 26);
-  ctx.fillStyle = '#95d5b2';
+  ctx.fillStyle = state.collisionFlash > 0 ? '#f4a261' : '#95d5b2';
   ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText('TARGET ZONE', beltX + beltW - 82, beltY - 31);
+  ctx.fillText(`JUNCTION | Safe: ${state.safePasses}  Hits: ${state.collisions}`, beltX + beltW - 110, beltY - 31);
 
-  // Belt base
+  // Conveyor A base
   ctx.fillStyle = '#3b2d20';
   ctx.fillRect(beltX, beltY, beltW, beltH);
 
-  // Moving slats
+  // Moving slats on Conveyor A
   ctx.fillStyle = '#8c6b48';
   for (let sx = beltX + state.conveyorOffset; sx < beltX + beltW - 6; sx += 24) {
     ctx.fillRect(sx, beltY + 3, 10, beltH - 6);
   }
 
-  // Moving rice crates
+  // Moving rice crates on Conveyor A
   for (const crate of state.crates) {
     const cx = beltX + crate.x;
     const cy = beltY - 20;
@@ -407,6 +456,17 @@ function drawScene() {
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(cx - 10, cy, 20, 20);
+  }
+
+  // Moving crates on Conveyor B
+  for (const crateB of state.cratesB) {
+    const cx = junctionX;
+    const cy = beltBY + crateB.y;
+    ctx.fillStyle = '#e9c46a';
+    ctx.fillRect(cx - 9, cy - 9, 18, 18);
+    ctx.strokeStyle = '#2b1d0e';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - 9, cy - 9, 18, 18);
   }
 }
 
