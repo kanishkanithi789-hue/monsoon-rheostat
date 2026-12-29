@@ -59,6 +59,7 @@ const state = {
   safePasses: 0,
   deliveryGoal: 5,
   challengeComplete: false,
+  overflowed: false,
   collisionFlash: 0,
   switchTimer: 6.0,
   switchPhase: 0, // 0: B active, 1: C active, 2: Both active
@@ -136,13 +137,13 @@ function updateTutorial() {
       `Two crossing conveyors carry <strong>paddy containers</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> containers safely.`;
   } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
     state.challengeComplete = true;
-    const perfect = state.collisions === 0;
+    const perfect = state.collisions === 0 && !state.overflowed;
     tutorialStep.textContent = perfect
-      ? 'Multi-Conveyor Challenge Complete (Perfect!)'
-      : 'Multi-Conveyor Challenge Complete';
+      ? 'Advanced Monsoon Challenge Complete!'
+      : 'Challenge Complete (With Warnings)';
     tutorialText.innerHTML = perfect
-      ? `You balanced <strong>coil resistance</strong> and delivered all <strong>${state.deliveryGoal}</strong> paddy containers safely with <strong>0 hits</strong>!`
-      : `Delivered <strong>${state.deliveryGoal}</strong> paddy containers (Hits: <strong>${state.collisions}</strong>). Click <strong>Replay</strong> to try for 0 hits!`;
+      ? `You prevented water overflow and safely transported all <strong>${state.deliveryGoal}</strong> objects with <strong>0 hits</strong>!`
+      : `Transported <strong>${state.deliveryGoal}</strong> objects (Hits: <strong>${state.collisions}</strong>, Overflow: <strong>${state.overflowed ? 'Yes' : 'No'}</strong>). Click <strong>Replay</strong> for a clean run!`;
   }
 }
 
@@ -215,6 +216,7 @@ btnTutorialReset.addEventListener('click', () => {
   state.safePasses = 0;
   state.collisions = 0;
   state.challengeComplete = false;
+  state.overflowed = false;
   state.mirrors = [0, 0, 0];
   valM1.textContent = '0°';
   valM2.textContent = '0°';
@@ -304,6 +306,7 @@ function updateSimulation(dt) {
 
   // Timed switch (cycles every 6s; ticks 1.5x faster during rising water surge > 75%)
   const maxWater = Math.max(...state.terraces);
+  if (maxWater >= 0.98) state.overflowed = true;
   const switchRate = maxWater > 0.75 ? 1.5 : 1.0;
   state.switchTimer -= dt * switchRate;
   if (state.switchTimer <= 0) {
