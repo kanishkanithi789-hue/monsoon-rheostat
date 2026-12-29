@@ -26,9 +26,9 @@ const valM2 = document.getElementById('val-m2');
 const valM3 = document.getElementById('val-m3');
 
 const RAIN_MODES = [
-  { name: 'Light', rate: 0.008, drops: 45 },
-  { name: 'Moderate', rate: 0.018, drops: 110 },
-  { name: 'Monsoon Storm', rate: 0.035, drops: 220 },
+  { name: 'Light', rate: 0.015, drops: 45 },
+  { name: 'Moderate', rate: 0.032, drops: 110 },
+  { name: 'Monsoon Storm', rate: 0.058, drops: 220 },
 ];
 
 const state = {
