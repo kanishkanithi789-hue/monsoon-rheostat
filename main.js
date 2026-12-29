@@ -98,6 +98,13 @@ function getConveyorSpeed() {
   return Math.round(getGateOpening() * 140);
 }
 
+function getMirrorDirection() {
+  const a = state.mirrorAngle % 180;
+  if (a === 0) return { dir: 1, label: 'Forward (→)' };
+  if (a === 90) return { dir: -1, label: 'Reverse (←)' };
+  return { dir: 0.5, label: 'Deflected (45°)' };
+}
+
 function updateTutorial() {
   if (state.tutorialStage === 1 && state.resistance >= 65) {
     state.tutorialStage = 2;
@@ -184,7 +191,13 @@ btnClose.addEventListener('click', () => setResistance(state.resistance + 10));
 btnShutoff.addEventListener('click', () => setResistance(100));
 btnMirror.addEventListener('click', () => {
   state.mirrorAngle = (state.mirrorAngle + 45) % 360;
-  valMirror.textContent = `${state.mirrorAngle}°`;
+  const { label } = getMirrorDirection();
+  valMirror.textContent = `${state.mirrorAngle}° (${label})`;
+  if (state.tutorialStage < 4) {
+    tutorialStep.textContent = 'Mirror Lesson';
+    tutorialText.innerHTML =
+      `Mirrors rotated to <strong>${state.mirrorAngle}°</strong> → Moving objects now go <strong>${label}</strong>! Press <kbd>T</kbd> again to see how 45° steps change direction.`;
+  }
 });
 btnRain.addEventListener('click', () => {
   state.rainIndex = (state.rainIndex + 1) % RAIN_MODES.length;
@@ -221,7 +234,13 @@ window.addEventListener('keydown', (e) => {
     updateHUD();
   } else if (k === 't') {
     state.mirrorAngle = (state.mirrorAngle + 45) % 360;
-    valMirror.textContent = `${state.mirrorAngle}°`;
+    const { label } = getMirrorDirection();
+    valMirror.textContent = `${state.mirrorAngle}° (${label})`;
+    if (state.tutorialStage < 4) {
+      tutorialStep.textContent = 'Mirror Lesson';
+      tutorialText.innerHTML =
+        `Mirrors rotated to <strong>${state.mirrorAngle}°</strong> → Moving objects now go <strong>${label}</strong>! Press <kbd>T</kbd> again to see how 45° steps change direction.`;
+    }
   } else if (k === 'r') {
     state.terraces = [0.45, 0.42, 0.38, 0.35];
     setResistance(50);
@@ -315,7 +334,8 @@ function updateSimulation(dt) {
     }
 
     const prevX = crate.x;
-    crate.x += convSpeed * dt;
+    const { dir } = getMirrorDirection();
+    crate.x += convSpeed * dir * dt;
 
     // Narrow path check: going too fast (> 95 px/s) causes container to fall off
     if (crate.x >= narrowStart && crate.x <= narrowEnd && convSpeed > 95) {
@@ -333,6 +353,9 @@ function updateSimulation(dt) {
     }
     if (crate.x > beltWidth + 20) {
       crate.x = 20;
+      crate.caught = false;
+    } else if (crate.x < 15) {
+      crate.x = beltWidth + 10;
       crate.caught = false;
     }
   }
