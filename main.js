@@ -54,6 +54,8 @@ const state = {
   deliveryGoal: 5,
   challengeComplete: false,
   collisionFlash: 0,
+  switchTimer: 6.0,
+  switchPhase: 0, // 0: B active, 1: C active, 2: Both active
   tutorialStage: 1,
 };
 
@@ -260,10 +262,19 @@ function updateSimulation(dt) {
     }
   }
 
+  // Timed switch (cycles every 6s between Conveyor B, Conveyor C, or Both)
+  state.switchTimer -= dt;
+  if (state.switchTimer <= 0) {
+    state.switchTimer = 6.0;
+    state.switchPhase = (state.switchPhase + 1) % 3;
+  }
+  const bActive = state.switchPhase === 0 || state.switchPhase === 2;
+  const cActive = state.switchPhase === 1 || state.switchPhase === 2;
+
   // Conveyor A (horizontal, rheostat-controlled), Conveyor B (62 px/s), Conveyor C (92 px/s)
   const convSpeed = getConveyorSpeed();
-  const convBSpeed = 62;
-  const convCSpeed = 92;
+  const convBSpeed = bActive ? 62 : 0;
+  const convCSpeed = cActive ? 92 : 0;
   state.conveyorOffset = (state.conveyorOffset + convSpeed * dt) % 24;
   state.conveyorBOffset = (state.conveyorBOffset + convBSpeed * dt) % 24;
   state.conveyorCOffset = (state.conveyorCOffset + convCSpeed * dt) % 24;
@@ -467,7 +478,12 @@ function drawScene() {
   ctx.strokeRect(beltX + beltW - 85, beltY - 26, 65, 26);
   ctx.fillStyle = state.collisionFlash > 0 ? '#f4a261' : '#95d5b2';
   ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText(`JUNCTION | Safe: ${state.safePasses}  Hits: ${state.collisions}`, beltX + beltW - 110, beltY - 31);
+  const phaseLabel = state.switchPhase === 0 ? 'B ACTIVE' : state.switchPhase === 1 ? 'C ACTIVE' : 'BOTH ACTIVE';
+  ctx.fillText(
+    `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  [${phaseLabel} ${state.switchTimer.toFixed(1)}s]`,
+    beltX,
+    beltY - 31
+  );
 
   // Conveyor A base
   ctx.fillStyle = '#3b2d20';
