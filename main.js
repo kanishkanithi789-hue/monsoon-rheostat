@@ -46,6 +46,8 @@ const state = {
   ],
   collisions: 0,
   safePasses: 0,
+  deliveryGoal: 5,
+  challengeComplete: false,
   collisionFlash: 0,
   tutorialStage: 1,
 };
@@ -99,9 +101,14 @@ function updateTutorial() {
       'Great catch! Now <strong>decrease coil resistance</strong> (≤ 30 Ω, drag left or press <kbd>W</kbd> / <kbd>↑</kbd>) to <strong>increase conveyor speed</strong> for efficient transport.';
   } else if (state.tutorialStage === 3 && state.resistance <= 30 && getConveyorSpeed() >= 95) {
     state.tutorialStage = 4;
-    tutorialStep.textContent = 'Challenge — Avoid Collisions';
+    tutorialStep.textContent = `Challenge — Deliver ${state.deliveryGoal} Objects`;
     tutorialText.innerHTML =
-      'Two conveyors now cross at the <strong>Junction</strong>! Adjust <strong>coil resistance</strong> to speed up or slow down Conveyor A and prevent collisions.';
+      `Two conveyors now cross at the <strong>Junction</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> objects safely.`;
+  } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
+    state.challengeComplete = true;
+    tutorialStep.textContent = 'Basic Sluice Challenge Complete!';
+    tutorialText.innerHTML =
+      `All <strong>${state.deliveryGoal}</strong> objects delivered safely (Hits: <strong>${state.collisions}</strong>). Click <strong>Replay</strong> to run the challenge again.`;
   }
 }
 
@@ -168,8 +175,11 @@ btnRain.addEventListener('click', () => {
 
 btnTutorialReset.addEventListener('click', () => {
   state.tutorialStage = 1;
+  state.safePasses = 0;
+  state.collisions = 0;
+  state.challengeComplete = false;
   state.crates.forEach((c, idx) => {
-    c.x = 60 + idx * 120;
+    c.x = 60 + idx * 150;
     c.caught = false;
   });
   setResistance(35);
