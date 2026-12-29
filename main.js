@@ -106,9 +106,9 @@ function updateTutorial() {
       'Great catch! Now <strong>decrease coil resistance</strong> (≤ 30 Ω, drag left or press <kbd>W</kbd> / <kbd>↑</kbd>) to <strong>increase conveyor speed</strong> for efficient transport.';
   } else if (state.tutorialStage === 3 && state.resistance <= 30 && getConveyorSpeed() >= 95) {
     state.tutorialStage = 4;
-    tutorialStep.textContent = `Challenge — Deliver ${state.deliveryGoal} Objects`;
+    tutorialStep.textContent = `Challenge — Deliver ${state.deliveryGoal} Paddy Containers`;
     tutorialText.innerHTML =
-      `Two conveyors now cross at the <strong>Junction</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> objects safely.`;
+      `Two crossing conveyors carry <strong>paddy containers</strong>! Adjust <strong>coil resistance</strong> to prevent collisions and deliver <strong>${state.deliveryGoal}</strong> containers safely.`;
   } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
     state.challengeComplete = true;
     tutorialStep.textContent = 'Basic Sluice Challenge Complete!';
@@ -479,18 +479,21 @@ function drawScene() {
     ctx.fillRect(sx, beltY + 3, 10, beltH - 6);
   }
 
-  // Moving rice crates on Conveyor A
+  // Moving paddy containers on Conveyor A
   for (const crate of state.crates) {
     const cx = beltX + crate.x;
     const cy = beltY - 20;
     ctx.fillStyle = crate.caught ? '#52b788' : '#d4a373';
-    ctx.fillRect(cx - 10, cy, 20, 20);
+    ctx.fillRect(cx - 11, cy, 22, 20);
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx - 10, cy, 20, 20);
+    ctx.strokeRect(cx - 11, cy, 22, 20);
+    // Paddy grain emblem on container
+    ctx.fillStyle = '#e9c46a';
+    ctx.fillRect(cx - 6, cy + 4, 12, 4);
   }
 
-  // Moving crates on Conveyor B & C
+  // Moving paddy containers on Conveyor B & C
   for (const crateB of state.cratesB) {
     const cy = beltBY + crateB.y;
     ctx.fillStyle = '#e9c46a';
@@ -498,6 +501,8 @@ function drawScene() {
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(junction1X - 9, cy - 9, 18, 18);
+    ctx.fillStyle = '#52b788';
+    ctx.fillRect(junction1X - 5, cy - 5, 10, 4);
   }
   for (const crateC of state.cratesC) {
     const cy = beltBY + crateC.y;
@@ -506,6 +511,8 @@ function drawScene() {
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(junction2X - 9, cy - 9, 18, 18);
+    ctx.fillStyle = '#52b788';
+    ctx.fillRect(junction2X - 5, cy - 5, 10, 4);
   }
 }
 
