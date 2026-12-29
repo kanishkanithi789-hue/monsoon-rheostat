@@ -34,12 +34,11 @@ const RAIN_MODES = [
 const state = {
   resistance: 50, // 0 Ω (fully open) to 100 Ω (fully closed)
   rainIndex: 1,
-  terraces: [0.45, 0.42, 0.38, 0.35], // normalized water level 0..1
+  terraces: [0.45, 0.42, 0.38, 0.35],
   time: 0,
   keys: new Set(),
   dragging: false,
   raindrops: [],
-  ripples: [],
   conveyorOffset: 0,
   conveyorBOffset: 0,
   conveyorCOffset: 0,
@@ -48,24 +47,19 @@ const state = {
     { x: 160, caught: false, falling: false, fallY: 0, path: 'main' },
     { x: 280, caught: false, falling: false, fallY: 0, path: 'main' },
   ],
-  cratesB: [
-    { y: 0 },
-    { y: 90 },
-  ],
-  cratesC: [
-    { y: 40 },
-    { y: 120 },
-  ],
+  cratesB: [{ y: 0 }, { y: 90 }],
+  cratesC: [{ y: 40 }, { y: 120 }],
   collisions: 0,
   safePasses: 0,
   deliveryGoal: 8,
   puzzleTimer: 60.0,
   challengeComplete: false,
+  victory: false,
   overflowed: false,
   collisionFlash: 0,
   switchTimer: 4.0,
   switchPhase: 0, // 0: B active, 1: C active, 2: Both active
-  mirrors: [0, 0, 0], // Independent 45° mirror panels
+  mirrors: [0, 0, 0],
   tutorialStage: 1,
 };
 
@@ -97,11 +91,10 @@ function setResistance(val) {
 }
 
 function getGateOpening() {
-  return (100 - state.resistance) / 100; // 0..1
+  return (100 - state.resistance) / 100;
 }
 
 function getConveyorSpeed() {
-  // Higher coil resistance = lower conveyor speed; rising water pressure adds up to +25% surge
   const maxWater = Math.max(...state.terraces);
   const pressureBoost = 1 + maxWater * 0.25;
   return Math.round(getGateOpening() * 175 * pressureBoost);
@@ -126,7 +119,7 @@ function updateTutorial() {
     state.tutorialStage = 2;
     tutorialStep.textContent = 'Lesson 2 of 4';
     tutorialText.innerHTML =
-      'Nice! Notice how <strong>conveyor speed</strong> dropped. Keep it slow (70–90 Ω) so the moving rice crates land in the <strong>Target Zone</strong>.';
+      'Nice! Notice how <strong>conveyor speed</strong> dropped. Keep it slow (70–90 Ω) so the moving paddy containers land in the <strong>Target Zone</strong>.';
   } else if (state.tutorialStage === 2 && state.crates.some((c) => c.caught)) {
     state.tutorialStage = 3;
     tutorialStep.textContent = 'Lesson 3 of 4';
@@ -145,8 +138,9 @@ function updateTutorial() {
   } else if (!state.challengeComplete && state.safePasses >= state.deliveryGoal) {
     state.challengeComplete = true;
     const perfect = state.collisions === 0 && !state.overflowed;
+    state.victory = perfect;
     tutorialStep.textContent = perfect
-      ? 'Advanced Monsoon Challenge Complete!'
+      ? 'FINAL VICTORY — Ultimate Monsoon Challenge!'
       : 'Challenge Complete (With Warnings)';
     tutorialText.innerHTML = perfect
       ? `You prevented water overflow and safely transported all <strong>${state.deliveryGoal}</strong> objects with <strong>0 hits</strong>!`
@@ -156,7 +150,7 @@ function updateTutorial() {
 
 function updateHUD() {
   const gate = getGateOpening();
-  const flow = gate * 25.0; // max 25 L/s
+  const flow = gate * 25.0;
   const speed = getConveyorSpeed();
 
   valResistance.textContent = `${Math.round(state.resistance)} Ω`;
@@ -179,7 +173,6 @@ function updateHUD() {
   btnRain.textContent = RAIN_MODES[state.rainIndex].name;
 }
 
-// Mouse drag on rheostat
 function updateFromPointer(clientX) {
   const rect = track.getBoundingClientRect();
   const rel = (clientX - rect.left - 10) / (rect.width - 20);
@@ -206,7 +199,6 @@ track.addEventListener('wheel', (e) => {
   setResistance(state.resistance + (e.deltaY > 0 ? 4 : -4));
 }, { passive: false });
 
-// Buttons
 btnOpen.addEventListener('click', () => setResistance(state.resistance - 10));
 btnClose.addEventListener('click', () => setResistance(state.resistance + 10));
 btnShutoff.addEventListener('click', () => setResistance(100));
@@ -224,14 +216,18 @@ btnTutorialReset.addEventListener('click', () => {
   state.collisions = 0;
   state.puzzleTimer = 60.0;
   state.challengeComplete = false;
+  state.victory = false;
   state.overflowed = false;
   state.mirrors = [0, 0, 0];
   valM1.textContent = '0°';
   valM2.textContent = '0°';
   valM3.textContent = '0°';
   state.crates.forEach((c, idx) => {
-    c.x = 60 + idx * 150;
+    c.x = 40 + idx * 120;
     c.caught = false;
+    c.falling = false;
+    c.fallY = 0;
+    c.path = 'main';
   });
   setResistance(35);
   tutorialStep.textContent = 'Lesson 1 of 4';
@@ -239,7 +235,6 @@ btnTutorialReset.addEventListener('click', () => {
     'Increase <strong>coil resistance</strong> (drag wiper right or press <kbd>S</kbd> / <kbd>↓</kbd>) to slow down the conveyor.';
 });
 
-// Keyboard controls
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
@@ -274,7 +269,6 @@ function updateSimulation(dt) {
     state.puzzleTimer = Math.max(0, state.puzzleTimer - dt);
   }
 
-  // Continuous keyboard adjustment
   const step = 48 * dt;
   if (state.keys.has('w') || state.keys.has('arrowup') || state.keys.has('d') || state.keys.has('arrowright')) {
     setResistance(state.resistance - step);
@@ -283,15 +277,13 @@ function updateSimulation(dt) {
     setResistance(state.resistance + step);
   }
 
-  // Water simulation across 4 hillside terraces
   const gate = getGateOpening();
   const rain = RAIN_MODES[state.rainIndex].rate;
   let incoming = gate * 0.22;
 
   for (let i = 0; i < state.terraces.length; i++) {
     let level = state.terraces[i];
-    level += (incoming + rain - 0.04) * dt; // inflow + rain - soil absorption/evap
-
+    level += (incoming + rain - 0.04) * dt;
     let overflow = 0;
     if (level > 0.75) {
       overflow = (level - 0.75) * 1.4;
@@ -301,7 +293,6 @@ function updateSimulation(dt) {
     incoming = overflow * 0.35 + gate * 0.06;
   }
 
-  // Raindrop positions
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   const activeDrops = RAIN_MODES[state.rainIndex].drops;
@@ -315,7 +306,6 @@ function updateSimulation(dt) {
     }
   }
 
-  // Timed switch (cycles every 6s; ticks 1.5x faster during rising water surge > 75%)
   const maxWater = Math.max(...state.terraces);
   if (maxWater >= 0.98) state.overflowed = true;
   const switchRate = maxWater > 0.75 ? 1.5 : 1.0;
@@ -327,7 +317,6 @@ function updateSimulation(dt) {
   const bActive = state.switchPhase === 0 || state.switchPhase === 2;
   const cActive = state.switchPhase === 1 || state.switchPhase === 2;
 
-  // Conveyor A (horizontal, rheostat-controlled), Conveyor B (85 px/s), Conveyor C (120 px/s)
   const convSpeed = getConveyorSpeed();
   const convBSpeed = bActive ? 85 : 0;
   const convCSpeed = cActive ? 120 : 0;
@@ -360,12 +349,10 @@ function updateSimulation(dt) {
     const { dir } = getMirrorDirection();
     crate.x += convSpeed * dir * dt;
 
-    // Branch routing at x = 220 based on Mirror 1 angle (45°/135° -> upper path, 0°/180° -> main path)
     if (prevX < 220 && crate.x >= 220) {
       crate.path = state.mirrors[0] % 90 === 45 ? 'upper' : 'main';
     }
 
-    // Narrow path check: going too fast (> 95 px/s) causes container to fall off
     if (crate.x >= narrowStart && crate.x <= narrowEnd && convSpeed > 95) {
       crate.falling = true;
       state.collisions += 1;
@@ -378,7 +365,6 @@ function updateSimulation(dt) {
     }
     if (prevX < junction2X && crate.x >= junction2X) {
       state.safePasses += 1;
-      // Delivering a water-control object drains 15% excess water from terraces
       state.terraces = state.terraces.map((lvl) => Math.max(0.15, lvl - 0.15));
     }
     if (crate.x > beltWidth + 20) {
@@ -400,7 +386,6 @@ function updateSimulation(dt) {
     if (crateC.y > 160) crateC.y = -20;
   }
 
-  // Check collisions at Junction 1 (Conveyor B) and Junction 2 (Conveyor C)
   for (const crate of state.crates) {
     for (const crateB of state.cratesB) {
       if (Math.abs(crate.x - junction1X) < 18 && Math.abs(crateB.y - 80) < 18) {
@@ -430,7 +415,6 @@ function drawScene() {
   const h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
 
-  // Monsoon sky gradient
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#16282e');
   sky.addColorStop(0.55, '#223d42');
@@ -438,7 +422,6 @@ function drawScene() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // Distant misty hills
   ctx.fillStyle = '#1b3136';
   ctx.beginPath();
   ctx.moveTo(0, h * 0.45);
@@ -449,32 +432,26 @@ function drawScene() {
   ctx.closePath();
   ctx.fill();
 
-  // Upper reservoir & hillside slope
   const slopeTopY = h * 0.24;
   const terraceCount = state.terraces.length;
   const gate = getGateOpening();
 
-  // Draw upper reservoir water behind sluice
   ctx.fillStyle = '#2a6f7d';
   ctx.fillRect(0, slopeTopY, w * 0.18, h * 0.14);
 
-  // Sluice Gate structure (stone pillars + wooden/iron gate)
   const sluiceX = w * 0.17;
   const sluiceY = slopeTopY - 18;
   const gateMaxLift = 48;
   const gateLift = gate * gateMaxLift;
 
-  // Stone housing
   ctx.fillStyle = '#4a5559';
   ctx.fillRect(sluiceX - 10, sluiceY - 20, 26, 95);
   ctx.fillStyle = '#364044';
   ctx.fillRect(sluiceX - 6, sluiceY - 24, 18, 10);
 
-  // Movable sluice gate
   ctx.fillStyle = '#8d5b3c';
   ctx.fillRect(sluiceX - 4, sluiceY + 12 - gateLift, 14, 52);
 
-  // Water jet from sluice
   if (gate > 0.02) {
     ctx.fillStyle = 'rgba(92, 184, 204, 0.75)';
     const jetH = 6 + gate * 22;
@@ -487,7 +464,6 @@ function drawScene() {
     ctx.fill();
   }
 
-  // Draw 4 stepped paddy terraces
   for (let i = 0; i < terraceCount; i++) {
     const tx = w * (0.19 + i * 0.19);
     const ty = slopeTopY + 55 + i * (h * 0.14);
@@ -495,19 +471,16 @@ function drawScene() {
     const th = h * 0.14;
     const waterLevel = state.terraces[i];
 
-    // Earth & stone retaining wall
     ctx.fillStyle = '#2d3a33';
     ctx.fillRect(tx, ty, tw, h - ty);
 
     ctx.fillStyle = '#525e57';
     ctx.fillRect(tx + tw - 12, ty, 12, th + 14);
 
-    // Water in paddy
     const waterH = 8 + waterLevel * 28;
     ctx.fillStyle = waterLevel > 0.8 ? 'rgba(72, 169, 197, 0.85)' : 'rgba(64, 145, 166, 0.75)';
     ctx.fillRect(tx, ty - waterH + 14, tw - 12, waterH);
 
-    // Swaying rice stalks
     ctx.strokeStyle = waterLevel < 0.15 ? '#a39e54' : '#52b788';
     ctx.lineWidth = 2;
     for (let sx = tx + 14; sx < tx + tw - 22; sx += 14) {
@@ -518,18 +491,15 @@ function drawScene() {
       ctx.stroke();
     }
 
-    // Spillway waterfall & flowing sluice channel to next terrace
     if (waterLevel > 0.35 || gate > 0.1) {
       ctx.fillStyle = `rgba(116, 204, 224, ${0.35 + waterLevel * 0.45})`;
       ctx.fillRect(tx + tw - 10, ty - 4, 8, h * 0.14 + 10);
-      // Animated flowing water streaks in the channel
-      const streakY = ((state.time * (60 + gate * 90)) % (h * 0.14));
+      const streakY = (state.time * (60 + gate * 90)) % (h * 0.14);
       ctx.fillStyle = 'rgba(210, 245, 255, 0.65)';
       ctx.fillRect(tx + tw - 8, ty + streakY, 4, 10);
     }
   }
 
-  // Overflow warning banner if any terrace channel > 90%
   const maxWater = Math.max(...state.terraces);
   if (maxWater >= 0.9) {
     ctx.fillStyle = 'rgba(231, 111, 81, 0.9)';
@@ -537,7 +507,6 @@ function drawScene() {
     ctx.fillText('⚠ CHANNEL OVERFLOWING! Deliver objects or close sluice!', 24, h * 0.18);
   }
 
-  // Draw 3 Independent Mirror Panels (each rotates 45° via its own switch)
   const mirrorPositions = [
     { x: w * 0.42, y: h * 0.16, angle: state.mirrors[0] },
     { x: w * 0.58, y: h * 0.16, angle: state.mirrors[1] },
@@ -547,7 +516,6 @@ function drawScene() {
     const rad = (mp.angle * Math.PI) / 180;
     ctx.save();
     ctx.translate(mp.x, mp.y);
-    // Support post
     ctx.strokeStyle = '#6c757d';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -555,7 +523,6 @@ function drawScene() {
     ctx.lineTo(0, 22);
     ctx.stroke();
 
-    // Rotating mirror panel
     ctx.rotate(rad);
     ctx.fillStyle = '#a8dadc';
     ctx.fillRect(-20, -4, 40, 8);
@@ -565,7 +532,6 @@ function drawScene() {
     ctx.restore();
   }
 
-  // Monsoon rain
   const activeDrops = RAIN_MODES[state.rainIndex].drops;
   ctx.strokeStyle = 'rgba(180, 225, 235, 0.35)';
   ctx.lineWidth = 1.2;
@@ -577,7 +543,6 @@ function drawScene() {
   }
   ctx.stroke();
 
-  // Bamboo Conveyor A (Horizontal, Rheostat) + Conveyor B (62 px/s) + Conveyor C (92 px/s)
   const beltX = 24;
   const beltY = h - 54;
   const beltW = Math.min(440, w * 0.45);
@@ -585,7 +550,6 @@ function drawScene() {
   const junction1X = beltX + beltW - 135;
   const junction2X = beltX + beltW - 35;
 
-  // Conveyor B & C (vertical cross-feeds at different speeds)
   const beltBY = beltY - 100;
   const beltBH = 160;
   for (const [jx, offset] of [[junction1X, state.conveyorBOffset], [junction2X, state.conveyorCOffset]]) {
@@ -597,7 +561,6 @@ function drawScene() {
     }
   }
 
-  // Target & Junction zone
   ctx.fillStyle = state.collisionFlash > 0
     ? `rgba(231, 111, 81, ${0.35 + state.collisionFlash * 0.45})`
     : 'rgba(82, 183, 136, 0.25)';
@@ -608,38 +571,33 @@ function drawScene() {
   ctx.fillStyle = state.collisionFlash > 0 ? '#f4a261' : '#95d5b2';
   ctx.font = '10px system-ui, sans-serif';
   const phaseLabel = state.switchPhase === 0 ? 'B ACTIVE' : state.switchPhase === 1 ? 'C ACTIVE' : 'BOTH ACTIVE';
-  const surgeTag = Math.max(...state.terraces) > 0.75 ? ' ⚡SURGE' : '';
+  const surgeTag = maxWater > 0.75 ? ' ⚡SURGE' : '';
   ctx.fillText(
     `JUNCTION | Safe: ${state.safePasses}/${state.deliveryGoal}  Hits: ${state.collisions}  Time: ${state.puzzleTimer.toFixed(1)}s  [${phaseLabel} ${state.switchTimer.toFixed(1)}s${surgeTag}]`,
     beltX,
     beltY - 31
   );
 
-  // Conveyor A base (with narrow path section from x=115..195)
   ctx.fillStyle = '#3b2d20';
   ctx.fillRect(beltX, beltY, 115, beltH);
   ctx.fillRect(beltX + 195, beltY, beltW - 195, beltH);
-  // Narrow path bridge
   ctx.fillStyle = '#5c4028';
   ctx.fillRect(beltX + 115, beltY + 4, 80, beltH - 8);
   ctx.fillStyle = '#e76f51';
   ctx.font = '9px system-ui, sans-serif';
   ctx.fillText('NARROW (<95 px/s)', beltX + 116, beltY + beltH + 11);
 
-  // Upper branch path (from x=220 to beltW)
   ctx.fillStyle = '#2d4a3e';
   ctx.fillRect(beltX + 220, beltY - 34, beltW - 220, 10);
   ctx.fillStyle = '#95d5b2';
   ctx.font = '9px system-ui, sans-serif';
   ctx.fillText('UPPER PATH (45°)', beltX + 224, beltY - 38);
 
-  // Moving slats on Conveyor A
   ctx.fillStyle = '#8c6b48';
   for (let sx = beltX + state.conveyorOffset; sx < beltX + beltW - 6; sx += 24) {
     ctx.fillRect(sx, beltY + 3, 10, beltH - 6);
   }
 
-  // Moving paddy containers on Conveyor A
   for (const crate of state.crates) {
     const cx = beltX + crate.x;
     const branchOffset = crate.path === 'upper' && crate.x >= 220 ? -34 : 0;
@@ -649,12 +607,10 @@ function drawScene() {
     ctx.strokeStyle = '#2b1d0e';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(cx - 11, cy, 22, 20);
-    // Paddy grain emblem on container
     ctx.fillStyle = '#e9c46a';
     ctx.fillRect(cx - 6, cy + 4, 12, 4);
   }
 
-  // Moving paddy containers on Conveyor B & C
   for (const crateB of state.cratesB) {
     const cy = beltBY + crateB.y;
     ctx.fillStyle = '#e9c46a';
@@ -674,6 +630,19 @@ function drawScene() {
     ctx.strokeRect(junction2X - 9, cy - 9, 18, 18);
     ctx.fillStyle = '#52b788';
     ctx.fillRect(junction2X - 5, cy - 5, 10, 4);
+  }
+
+  if (state.victory) {
+    ctx.fillStyle = 'rgba(15, 29, 34, 0.85)';
+    ctx.fillRect(w * 0.2, h * 0.4, w * 0.6, 64);
+    ctx.strokeStyle = '#52b788';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(w * 0.2, h * 0.4, w * 0.6, 64);
+    ctx.fillStyle = '#95d5b2';
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ ULTIMATE MONSOON RHEOSTAT VICTORY! ★', w * 0.5, h * 0.4 + 38);
+    ctx.textAlign = 'left';
   }
 }
 
