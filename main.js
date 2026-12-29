@@ -82,14 +82,19 @@ function getConveyorSpeed() {
 function updateTutorial() {
   if (state.tutorialStage === 1 && state.resistance >= 65) {
     state.tutorialStage = 2;
-    tutorialStep.textContent = 'Lesson 2 of 3';
+    tutorialStep.textContent = 'Lesson 2 of 4';
     tutorialText.innerHTML =
       'Nice! Notice how <strong>conveyor speed</strong> dropped. Keep it slow (70–90 Ω) so the moving rice crates land in the <strong>Target Zone</strong>.';
   } else if (state.tutorialStage === 2 && state.crates.some((c) => c.caught)) {
     state.tutorialStage = 3;
-    tutorialStep.textContent = 'Lesson 3 of 3 — Complete';
+    tutorialStep.textContent = 'Lesson 3 of 4';
     tutorialText.innerHTML =
-      'Well done! You controlled the moving objects by increasing <strong>coil resistance</strong> to decrease <strong>conveyor speed</strong>.';
+      'Great catch! Now <strong>decrease coil resistance</strong> (≤ 30 Ω, drag left or press <kbd>W</kbd> / <kbd>↑</kbd>) to <strong>increase conveyor speed</strong> for efficient transport.';
+  } else if (state.tutorialStage === 3 && state.resistance <= 30 && getConveyorSpeed() >= 95) {
+    state.tutorialStage = 4;
+    tutorialStep.textContent = 'Lesson 4 of 4 — Complete';
+    tutorialText.innerHTML =
+      'Excellent! You mastered both slowing down for precision and speeding up by decreasing <strong>coil resistance</strong> for efficient transport.';
   }
 }
 
@@ -161,7 +166,7 @@ btnTutorialReset.addEventListener('click', () => {
     c.caught = false;
   });
   setResistance(35);
-  tutorialStep.textContent = 'Lesson 1 of 3';
+  tutorialStep.textContent = 'Lesson 1 of 4';
   tutorialText.innerHTML =
     'Increase <strong>coil resistance</strong> (drag wiper right or press <kbd>S</kbd> / <kbd>↓</kbd>) to slow down the conveyor.';
 });
