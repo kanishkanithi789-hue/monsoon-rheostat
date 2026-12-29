@@ -44,8 +44,9 @@ const state = {
   conveyorBOffset: 0,
   conveyorCOffset: 0,
   crates: [
-    { x: 60, caught: false, falling: false, fallY: 0, path: 'main' },
-    { x: 210, caught: false, falling: false, fallY: 0, path: 'main' },
+    { x: 40, caught: false, falling: false, fallY: 0, path: 'main' },
+    { x: 160, caught: false, falling: false, fallY: 0, path: 'main' },
+    { x: 280, caught: false, falling: false, fallY: 0, path: 'main' },
   ],
   cratesB: [
     { y: 0 },
@@ -57,7 +58,7 @@ const state = {
   ],
   collisions: 0,
   safePasses: 0,
-  deliveryGoal: 5,
+  deliveryGoal: 8,
   challengeComplete: false,
   overflowed: false,
   collisionFlash: 0,
