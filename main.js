@@ -498,10 +498,14 @@ function drawScene() {
       ctx.stroke();
     }
 
-    // Spillway waterfall to next terrace
-    if (waterLevel > 0.65 || gate > 0.2) {
-      ctx.fillStyle = 'rgba(116, 204, 224, 0.6)';
+    // Spillway waterfall & flowing sluice channel to next terrace
+    if (waterLevel > 0.35 || gate > 0.1) {
+      ctx.fillStyle = `rgba(116, 204, 224, ${0.35 + waterLevel * 0.45})`;
       ctx.fillRect(tx + tw - 10, ty - 4, 8, h * 0.14 + 10);
+      // Animated flowing water streaks in the channel
+      const streakY = ((state.time * (60 + gate * 90)) % (h * 0.14));
+      ctx.fillStyle = 'rgba(210, 245, 255, 0.65)';
+      ctx.fillRect(tx + tw - 8, ty + streakY, 4, 10);
     }
   }
 
